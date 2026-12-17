@@ -5,21 +5,43 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sage-witness"
 version = "0.1.0"
-description = "Local-first agent memory that carries its own doubt: source, confidence, decay, and contradictions on every memory."
+description = "Local-first agent memory that carries its own doubt: source receipts, decay, explicit contradictions, tiered bare verdicts, and zero embeddings."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "CyberSage Technologies" }]
 requires-python = ">=3.10"
-keywords = ["ai-agents", "mcp", "memory", "agent-skills", "epistemics"]
+keywords = [
+    "ai-agents",
+    "mcp",
+    "memory",
+    "agent-skills",
+    "epistemics",
+    "local-llm",
+    "gguf",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
 # The core has zero dependencies. The MCP SDK is only needed to serve
 # the MCP wrapper; the core imports and tests without it.
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Rafse7en/sage-witness"
+Repository = "https://github.com/Rafse7en/sage-witness"
+Issues = "https://github.com/Rafse7en/sage-witness/issues"
+Changelog = "https://github.com/Rafse7en/sage-witness/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.0,<2"]
@@ -29,7 +51,8 @@ dev = ["pytest>=8"]
 sage-witness-mcp = "sage_witness.mcp_server:run"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["sage_witness*", "core", "v2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

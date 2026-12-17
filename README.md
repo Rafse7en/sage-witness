@@ -2,19 +2,60 @@
 
 # Sage Witness
 
-Memory for AI agents that carries its own doubt: every memory is stamped with its source, its confidence, and what contradicts it, so an agent can ask "is this still true?" and get an answer with receipts.
+**Memory for AI agents that carries its own doubt.** Every memory is stamped with its source, its calibrated confidence, its decay clock, and what contradicts it — so an agent can ask *"is this still true?"* and get an answer with receipts.
+
+**Zero embeddings. Zero vector DBs. Zero external runtime dependencies. Python standard library only (macOS, Linux, Windows).**
 
 A CyberSage Technologies project.
 
+![Sage Witness vs Standard Agent Memory](demo_split.gif)
+
+---
+
 ## The problem
 
-Agent memory systems store facts and hand them back. Nothing about the hand-back tells the agent how old the fact is, where it came from, or whether a newer source already disagreed with it. So agents do the natural thing: they recall a stale deploy target, an old version number, a superseded decision, and state it with full confidence. The memory was not lying when it was stored. It just never learned to doubt itself.
+Agent memory systems store facts and hand them back. Nothing about the hand-back tells the agent how old the fact is, where it came from, whether it was a sarcastic remark, or whether a newer source already disagreed with it. So agents do the natural thing: they recall a stale deploy target, an old version number, or a superseded decision, and state it with full confidence.
 
-Sage Witness tracks the epistemic status of each memory, not just its content.
+The memory was not lying when it was stored. It just never learned to doubt itself.
 
-## The demo
+Sage Witness tracks the **epistemic status** of every memory, not just its text.
 
-Thirty seconds, stdlib only, no install:
+---
+
+## 1-Command Reproducible Benchmark
+
+Don't take screenshots on faith — audit the public dataset ([`benchmarks/dataset.py`](benchmarks/dataset.py)) and run the head-to-head comparison locally in under a second (no API keys, no downloads):
+
+```bash
+python benchmarks/compare.py
+```
+
+| Metric | Naive RAG (top-k logs) | Overwrite Memory (KV) | Sage Witness |
+|---|---:|---:|---:|
+| Stale facts flagged (45d decay) | 0/10 | 0/10 | **10/10** |
+| Reversals with old receipts preserved | 0/10 | 0/10 | **10/10** |
+| Sarcasm leaked above Tier 3 (lower is better) | 10/10 | 10/10 | **0/10** |
+| Self-echo writes blocked | 0/10 | 0/10 | **10/10** |
+| Unnecessary consults on confident turns (lower is better) | 20/20 | 20/20 | **0/20** |
+| Injected tokens across 20 retrievals (lower is better) | 429 | 429 | **121 (71.8% fewer)** |
+
+---
+
+## Architecture: One Package, Three Clean Layers
+
+All layers share the same epistemic discipline (source receipts, explicit contradictions, zero embeddings, Python standard library only) and are unified behind one MCP server:
+
+| Layer | Where it lives | What it implements |
+|---|---|---|
+| **Epistemic Claims & MCP Server** (`v0.1.0`) | [`src/sage_witness/`](src/sage_witness/), [`demo/`](demo/), [`examples/local-gguf/`](examples/local-gguf/), [`skills/sage-witness/`](skills/sage-witness/), [`tests/`](tests/) | SQLite-backed claim records, exponential confidence decay (per-tier & per-category half-lives), source-tier confidence rubric, explicit 2-way contradiction links, unified 10-tool MCP server, agent skill, and local GGUF pairing example. |
+| **Core Memory Model** (`v1.0`, frozen) | [`core/`](core/), [`SPEC.md`](SPEC.md), [`PROTOCOL.md`](PROTOCOL.md), [`core/tests/`](core/tests/) | Bare verdicts `(subject, predicate, object, value)` across 3 cost-of-error tiers, assuredness gate, append-only log layer, exact-key lookup with calibrated token-set Jaccard fuzzy fallback, cross-platform cross-process store locking (`fcntl.flock` / `msvcrt.locking`), and CLI. **This layer earned the scored pass chart below.** |
+| **Memory Model v2 Track** (`v2.0-alpha`) | [`v2/`](v2/), [`docs/V2_DESIGN.md`](docs/V2_DESIGN.md), [`docs/SCOPE_BINDING.md`](docs/SCOPE_BINDING.md) | Layered on top of frozen v1.0 without altering v1 behavior: deterministic key canonicalization + symmetric key ladder, scope-binding lint ("framing is not binding"), assuredness-gated trigger layer, and 3 budget-capped modes (`judgement`, `capsule`, `hybrid`), verified against bars T1–T6 + frozen v1 regression. |
+
+---
+
+## 30-Second Demo
+
+Stdlib only, no install:
 
 ```bash
 git clone https://github.com/Rafse7en/sage-witness
@@ -22,17 +63,15 @@ cd sage-witness
 python demo/demo.py
 ```
 
-What it plays out:
-
-1. Session 1: an agent learns "the deploy target is nexus-01" from runbook v1, confidence 0.9.
-2. Forty five days pass. Runbook v2 and a migration note say the target is nexus-02. Witness flags the old memory as contradicted. It does not overwrite it.
-3. Session 2: a naive agent recalls the old fact and confidently deploys to a dead server. The same recall through Witness returns status CONTRADICTED, confidence decayed from 0.9 to 0.3182, the contradicting claim with its source, and the current fact.
-
-Payoff line from the demo: "Memory that carries its own doubt does not confidently lie to you."
+1. **Session 1:** an agent learns `"the deploy target is nexus-01"` from runbook v1 (`confidence=0.90`).
+2. **45 days pass:** runbook v2 and a migration note move prod to `nexus-02`. Witness flags the old memory `CONTRADICTED` without overwriting it.
+3. **Session 2:** a naive agent confidently deploys to a dead server. Witness returns `status: CONTRADICTED`, confidence decayed `0.90 -> 0.3182`, the contradicting claim with its source, and the current fact.
 
 ![Demo output](demo.png)
 
-## Install
+---
+
+## Install & Use as an MCP Server
 
 Core library (zero dependencies, Python 3.10+):
 
@@ -44,98 +83,96 @@ With the MCP server:
 
 ```bash
 pip install ".[mcp]"
-```
-
-Or use it straight from a clone by adding `src/` to your `PYTHONPATH`.
-
-## Use it as an MCP server
-
-```bash
 sage-witness-mcp
 ```
 
-Client config (Claude Code, Cursor, and other MCP clients):
+Client config (Claude Code, Cursor, Windsurf, Cline, and other MCP clients):
 
 ```json
 {
   "mcpServers": {
     "sage-witness": {
       "command": "sage-witness-mcp",
-      "env": { "SAGE_WITNESS_DB": "/path/to/sage-witness.db" }
+      "env": {
+        "SAGE_WITNESS_DB": "/path/to/sage-witness.db",
+        "SAGE_WITNESS_VERDICT_DIR": "/path/to/sage-witness-verdicts"
+      }
     }
   }
 }
 ```
 
-Tools exposed: `witness_remember`, `witness_recall`, `witness_verify`, `witness_contradict`, `witness_mark_verified`, `witness_forget`.
+**10 unified MCP tools exposed:**
+- **Epistemic claims (SQLite):** `witness_remember`, `witness_recall`, `witness_verify`, `witness_contradict`, `witness_mark_verified`, `witness_forget`
+- **Tiered verdicts (Memory Model v1/v2):** `witness_log_verdict`, `witness_consult`, `witness_profile`, `witness_verdict_provenance`
 
-## Use it as an agent skill
+---
 
-The skill file lives at `skills/sage-witness/SKILL.md` (also copied to the repo root as `SKILL.md`). Copy the `skills/sage-witness/` folder into your agent's skills directory. The skill tells the agent to recall before asserting, verify before acting, stamp new facts with real sources, and flag contradictions instead of overwriting them.
+## Use with Local GGUF Models (llama.cpp / Ollama)
 
-## Use it as a library
+See [`examples/local-gguf/`](examples/local-gguf/) for a complete zero-dependency pairing example connecting Sage Witness to any local OpenAI-compatible chat endpoint (`llama.cpp` or Ollama) across cold-start sessions, with a built-in stub test (`python examples/local-gguf/tests/run_example_test.py`).
+
+## Use as an Agent Skill
+
+The skill file lives at [`skills/sage-witness/SKILL.md`](skills/sage-witness/SKILL.md) (mirrored at [`SKILL.md`](SKILL.md)). Copy `skills/sage-witness/` into your agent's skills directory to teach your agent to recall before asserting, verify before acting, stamp real sources, and flag contradictions instead of overwriting them.
+
+## Use as a Python Library
 
 ```python
 from sage_witness import Witness
 
 w = Witness("memory.db")
-m = w.remember("The deploy target is nexus-01",
-               source="deploy runbook v1", confidence=0.9)
+m = w.remember(
+    "The deploy target is nexus-01",
+    source="deploy runbook v1",
+    source_tier="primary_source",
+    category="decision",
+)
 check = w.verify(m.id)
 print(check["is_still_true"], check["effective_confidence"],
       check["receipts"]["source"])
 ```
 
-## How it works
+---
 
-Each memory record holds:
+## How It Works
+
+Each SQLite claim record holds:
 
 | Field | Meaning |
 |---|---|
 | `id` | Unique memory id |
 | `claim` | The fact, as a plain statement |
 | `source` | Who or what it came from: a file, URL, person, or tool output |
-| `confidence` | 0 to 1, as judged when the memory was stored |
-| `created_at`, `last_verified_at` | Timestamps for storage and last check |
+| `confidence` | 0 to 1, stamped directly or derived from `source_tier` via `CONFIDENCE_RUBRIC` |
+| `created_at`, `last_verified_at` | Timestamps for storage and last verification |
 | `status` | `active`, `contradicted`, `stale`, or `superseded` |
-| `contradictions` | Ids of memories that conflict with this one |
+| `category`, `tier`, `source_tier` | Optional calibration metadata for per-tier/category decay half-lives |
+| `contradictions` | IDs of memories that conflict with this one |
 | `supersedes`, `superseded_by` | Links when one memory replaces another |
 
-Operations: `remember`, `recall`, `verify`, `contradict`, `forget`, plus `mark_verified` to re-check a memory against its source.
+- **Recall:** In `src/sage_witness/core.py`, `recall()` performs case-insensitive term matching over stored claim text ordered by effective (decayed) confidence. In `core/verdict_store.py` (and `v2/`), consultation performs exact-key lookup, deterministic canonicalization + symmetric key ladder (v2), and a calibrated token-set Jaccard fuzzy fallback. Zero embeddings anywhere — every match is inspectable.
+- **Confidence decay & calibration:** `effective = confidence * 0.5 ** (age_days / half_life_days)`. Default half-life is 30 days, overridable per store, per tier (`1: 0d`, `2: 30d`, `3: 7d`), or per category (`constraint: 0d`, `identity: 365d`, `decision: 60d`, `preference: 30d`, `status: 7d`, `ephemeral: 3d`). Dropping below `0.5` flags an active memory `stale`; `mark_verified()` resets the clock.
+- **Contradictions:** `contradict()` stores the new claim, links both memories bidirectionally, and flags the old claim `contradicted` without deleting or overwriting it.
 
-**Recall.** Recall is exact-key lookup first, then a fuzzy string-similarity fallback over the stored claims. There are no embeddings and no model inside the store, deliberately: every match is string matching a person can audit, not a vector score nobody can inspect.
+---
 
-**Confidence decay.** Effective confidence decays exponentially with age since last verification:
+## Scored Pass Record & Verified Suites
 
-```
-effective = confidence * 0.5 ** (age_days / half_life_days)
-```
-
-The default half-life is 30 days and is configurable per store. If an active memory's effective confidence drops below 0.5, `verify()` marks it `stale`. Decay never deletes a memory and never changes its stored confidence. Re-verifying resets the clock.
-
-Confidence itself is the writer's judgment, stamped at write time next to its source. It is not treated as ground truth. The corrective is `verify()` and `mark_verified`: re-check the memory against its source and reset the clock. Effective confidence is computed on read from the stored value, and the stored value is never mutated.
-
-**Contradictions.** Sage Witness does not detect contradictions by itself. The calling agent flags a conflict by calling `contradict()` (or `witness_contradict` over MCP). The store's guarantee is the bookkeeping: `contradict()` stores the new claim, links the two memories in both directions, and flags the old one as `contradicted`. Both claims and both sources stay in the store. Verifying either memory surfaces the other, with receipts.
-
-## Local-first
-
-Storage is a single SQLite file on your machine. The core is Python standard library only. There is no telemetry, no account, and no network call anywhere in the core or the demo. The MCP server talks to your local client over stdio.
-
-## Status
-
-Version 0.1.0, working and tested. The core library, the MCP server, the
-skill, and the demo run today, stdlib only.
-
-**Tests: 12/12 passing.**
-
-The Memory Model v1 protocol behind Sage Witness cleared every bar in its
-latest scored pass: retrieval 20/20, contradiction handling 10/10, and a
-verdict path at 158 tokens against a 284-token naive baseline.
+The Memory Model v1 protocol ([`SPEC.md`](SPEC.md), [`PROTOCOL.md`](PROTOCOL.md), [`core/`](core/)) cleared every bar in its latest scored live-writer pass: retrieval `20/20`, flower `20/20`, contradiction handling `10/10`, joke `0` above tier 3, gate `0/20` unnecessary consults, and `158` tokens on the verdict path vs `284` tokens naive baseline (`44%` fewer).
 
 ![Latest scored pass benchmarks](benchmarks.png)
 
-## License
+**Local test suites (all passing on Python 3.14 / Windows & POSIX):**
+- `pytest tests/` — **23/23 passing** (epistemic claims, calibration, MCP tools, benchmark sanity)
+- `python core/tests/run_tests.py` — **20/20 passing** (including 20 concurrent CLI subprocess writes)
+- `python core/tests/test_fuzzy.py` — **14/14 checks passing**
+- `python v2/tests/run_v2_tests.py` — **7/7 bars passing** (T1–T6 + frozen v1 regression gate)
+- `python examples/local-gguf/tests/run_example_test.py` — **both routes (`mcp`, `core`) PASS**
+- `python benchmarks/compare.py` — **head-to-head benchmark PASS**
 
-MIT. See `LICENSE`.
+## Local-First & License
+
+Storage is local SQLite / JSON files on your machine. Zero telemetry, zero accounts, zero network calls in the core, demo, or benchmark. MIT License — see [`LICENSE`](LICENSE).
 
 Built by CyberSage Technologies.

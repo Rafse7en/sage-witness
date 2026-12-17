@@ -59,13 +59,24 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import date
-import fcntl
+import errno
 import json
 import os
 import re
 import tempfile
 import threading
+import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+try:
+    import fcntl  # type: ignore[import-not-found]
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt  # type: ignore[import-not-found]
+except ImportError:  # POSIX
+    msvcrt = None  # type: ignore[assignment]
 
 # Default tier capacities. Tier 1 is uncapped: it never rolls.
 TIER_CAPS: Dict[int, Optional[int]] = {1: None, 2: 12, 3: 20}
@@ -150,7 +161,16 @@ def _atomic_write_json(path: str, payload: Dict[str, Any]) -> None:
             json.dump(payload, fh, indent=2, ensure_ascii=False)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_path, path)
+        delay = 0.005
+        for attempt in range(10):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 9:
+                    raise
+                time.sleep(delay)
+                delay = min(delay * 1.5, 0.05)
     except Exception:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -175,8 +195,8 @@ def _atomic_write_json(path: str, payload: Dict[str, Any]) -> None:
 # 20 queries resolve to the writer's own verdict for that statement
 # (6 exact, 13 fuzzy; the lowest accepted fuzzy score is 0.571, the
 # largest runner-up seen against a true target is 0.25). The one miss
-# is a scope_key divergence ("at the Sherman Oaks studio" vs
-# "Sherman Oaks studio"), which is outside the fuzzy pool by design:
+# is a scope_key divergence ("at the downtown studio" vs
+# "downtown studio"), which is outside the fuzzy pool by design:
 # fuzzy never crosses scope or scope_key. One-token-different sibling
 # keys on short phrases ("likes spicy food" vs "likes spicy drinks")
 # score 0.500 and are refused; long keys differing in a single content
@@ -222,60 +242,87 @@ def _fuzzy_similarity(a: frozenset, b: frozenset) -> float:
 # Cross-process store lock
 # ----------------------------------------------------------------------
 
-_STORE_LOCK_HELD: Dict[str, Dict[str, Any]] = {}
+_STORE_LOCK_STATES: Dict[str, Dict[str, Any]] = {}
 _STORE_LOCK_GUARD = threading.Lock()
+
+
+def _acquire_file_lock(fd: int) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return
+    if msvcrt is not None:
+        delay = 0.005
+        while True:
+            os.lseek(fd, 0, os.SEEK_SET)
+            try:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                return
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
+                time.sleep(delay)
+                delay = min(delay * 1.5, 0.05)
+        return
+    raise RuntimeError("No supported file locking primitive on this platform")
+
+
+def _release_file_lock(fd: int) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return
+    if msvcrt is not None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        return
 
 
 @contextmanager
 def store_lock(directory: str):
-    """Hold an exclusive cross-process lock on a store directory.
+    """Hold an exclusive cross-process and cross-thread lock on a store directory.
 
-    Takes an fcntl.flock on a ".store.lock" file inside the directory,
-    so concurrent processes (notably one CLI invocation per command)
-    run their load-modify-save cycles one at a time instead of
-    overwriting each other's writes. The lock is reentrant within a
-    process: a nested holder of the same directory (for example a CLI
-    command wrapped in store_lock that calls VerdictStore.save(),
-    which also takes the lock) shares the first holder's lock instead
-    of deadlocking against itself. Standard library only.
+    Uses fcntl.flock on POSIX and msvcrt.locking on Windows over a
+    ".store.lock" file inside the directory, so concurrent processes
+    (notably one CLI invocation per command) run their load-modify-save
+    cycles one at a time instead of overwriting each other's writes.
+    Serialized across threads via a per-directory threading.RLock and
+    reentrant on the same thread (for example a CLI command wrapped in
+    store_lock that calls VerdictStore.load() or VerdictStore.save()).
+    Standard library only.
     """
-    lock_path = os.path.join(os.path.abspath(directory), ".store.lock")
+    lock_path = os.path.normcase(
+        os.path.join(os.path.abspath(directory), ".store.lock")
+    )
     with _STORE_LOCK_GUARD:
-        held = _STORE_LOCK_HELD.get(lock_path)
-        if held is not None:
-            held["depth"] += 1
-            owner = False
-        else:
+        state = _STORE_LOCK_STATES.get(lock_path)
+        if state is None:
+            state = {"rlock": threading.RLock(), "depth": 0, "fd": None}
+            _STORE_LOCK_STATES[lock_path] = state
+
+    state["rlock"].acquire()
+    try:
+        if state["depth"] == 0:
             os.makedirs(directory, exist_ok=True)
             fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
-            held = {"fd": fd, "depth": 1, "ready": threading.Event()}
-            _STORE_LOCK_HELD[lock_path] = held
-            owner = True
-        ready = held["ready"]
-    if not owner:
-        # Nested holder in this process: wait for the owner's flock,
-        # share it, and release only the depth count on exit.
-        ready.wait()
+            try:
+                _acquire_file_lock(fd)
+            except BaseException:
+                os.close(fd)
+                raise
+            state["fd"] = fd
+        state["depth"] += 1
         try:
             yield
         finally:
-            with _STORE_LOCK_GUARD:
-                held["depth"] -= 1
-        return
-    try:
-        fcntl.flock(held["fd"], fcntl.LOCK_EX)
-        ready.set()
-        try:
-            yield
-        finally:
-            fcntl.flock(held["fd"], fcntl.LOCK_UN)
-    except BaseException:
-        ready.set()
-        raise
+            state["depth"] -= 1
+            if state["depth"] == 0:
+                fd = state["fd"]
+                state["fd"] = None
+                try:
+                    _release_file_lock(fd)
+                finally:
+                    os.close(fd)
     finally:
-        with _STORE_LOCK_GUARD:
-            _STORE_LOCK_HELD.pop(lock_path, None)
-        os.close(held["fd"])
+        state["rlock"].release()
 
 
 class LogLayer:
@@ -1154,12 +1201,15 @@ class VerdictStore:
 
     @classmethod
     def load(cls, directory: str) -> "VerdictStore":
-        with open(os.path.join(directory, "verdicts.json"),
-                  encoding="utf-8") as fh:
-            data = json.load(fh)
-        with open(os.path.join(directory, "log_layer.json"),
-                  encoding="utf-8") as fh:
-            log_data = json.load(fh)
+        verdicts_path = os.path.join(directory, "verdicts.json")
+        log_path = os.path.join(directory, "log_layer.json")
+        if not os.path.exists(verdicts_path):
+            raise FileNotFoundError(verdicts_path)
+        with store_lock(directory):
+            with open(verdicts_path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            with open(log_path, encoding="utf-8") as fh:
+                log_data = json.load(fh)
         caps = {
             int(k): v for k, v in data.get("caps", TIER_CAPS).items()
         }

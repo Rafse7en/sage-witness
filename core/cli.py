@@ -1,4 +1,4 @@
-"""Command-line interface for the Memory Model v0.6 verdict store."""
+"""Command-line interface for the Memory Model v1.0 verdict store."""
 
 from __future__ import annotations
 

@@ -90,8 +90,8 @@ statement:
      global scope, object `"aisle seat on long flights"`, with the
      condition in its shortest natural form.
    - **Scope keys are the context's proper name as stated**, with no
-     articles or prepositions: `"Sherman Oaks studio"`, not `"at the
-     Sherman Oaks studio"`.
+     articles or prepositions: `"downtown studio"`, not `"at the
+     downtown studio"`.
    - **Drop filler unless it changes meaning.** "By default",
      "always", "just", "really" usually change nothing: "I always
      pick the chocolate dessert" is `("Alex", "picks", "chocolate

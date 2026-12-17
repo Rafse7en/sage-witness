@@ -20,6 +20,7 @@ Tests:
   * subject_profile_and_provenance    v0.6 consult_subject + provenance_history
   * scale_and_thread_safety           v0.6 O(1) index scale + ThreadPoolExecutor
   * cli_end_to_end                    v0.6 CLI init/write/consult/profile/verify
+  * concurrent_cli_lock               v1.0 cross-process store_lock under 20 parallel CLIs
 
 Exit code 0 only if every test passes.
 """
@@ -946,8 +947,56 @@ def test_cli_end_to_end():
            if not problems else "; ".join(problems))
 
 
+# ----------------------------------------------------------------------
+# Test 20 (v1.0 cross-platform): parallel CLI writes under store_lock.
+# ----------------------------------------------------------------------
+
+def test_concurrent_cli_lock():
+    problems = []
+    cli_path = os.path.join(HERE, "cli.py")
+    n_writes = 20
+
+    def write_one(args):
+        tmp, idx = args
+        proc = subprocess.run(
+            [sys.executable, cli_path, "--json", "write", tmp,
+             "Alex", "likes", "concurrent_{:02d}".format(idx), "+",
+             "--tier", "1", "--authority", "user-stated",
+             "--text", "Parallel CLI fact {}.".format(idx)],
+            capture_output=True, text=True, check=False,
+        )
+        return idx, proc.returncode, proc.stderr.strip()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        init = subprocess.run(
+            [sys.executable, cli_path, "--json", "init", tmp],
+            capture_output=True, text=True, check=False,
+        )
+        if init.returncode != 0:
+            problems.append("init failed: {}".format(init.stderr.strip()))
+        else:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                outcomes = list(pool.map(
+                    write_one, [(tmp, i) for i in range(n_writes)]
+                ))
+            for idx, rc, err in outcomes:
+                if rc != 0:
+                    problems.append("worker {} rc={} err={}".format(
+                        idx, rc, err))
+            loaded = VerdictStore.load(tmp)
+            if len(loaded.all_verdicts()) != n_writes:
+                problems.append("lost concurrent CLI writes: {}/{} survived"
+                                .format(len(loaded.all_verdicts()), n_writes))
+            assert_link_invariants(loaded, problems)
+
+    record("concurrent_cli_lock", not problems,
+           "{}/{} concurrent CLI subprocess writes survived with 0 invariant "
+           "errors".format(n_writes, n_writes)
+           if not problems else "; ".join(problems))
+
+
 def main():
-    print("Memory Model v0.6, spec, regression, concurrency & CLI tests")
+    print("Memory Model v1.0, spec, regression, concurrency & CLI tests")
     print("Tier caps: T1 uncapped (never rolls), T2 = {}, T3 = {}"
           .format(TIER_CAPS[2], TIER_CAPS[3]))
     print("-" * 70)
@@ -970,6 +1019,7 @@ def main():
     test_subject_profile_and_provenance()
     test_scale_and_thread_safety()
     test_cli_end_to_end()
+    test_concurrent_cli_lock()
     print("-" * 70)
     failed = [name for name, ok in RESULTS if not ok]
     print("{}/{} tests passed".format(
