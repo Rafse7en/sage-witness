@@ -67,7 +67,7 @@ Client config (Claude Code, Cursor, and other MCP clients):
 }
 ```
 
-Tools exposed: `witness_remember`, `witness_recall`, `witness_verify`, `witness_contradict`.
+Tools exposed: `witness_remember`, `witness_recall`, `witness_verify`, `witness_contradict`, `witness_mark_verified`, `witness_forget`.
 
 ## Use it as an agent skill
 
@@ -103,6 +103,8 @@ Each memory record holds:
 
 Operations: `remember`, `recall`, `verify`, `contradict`, `forget`, plus `mark_verified` to re-check a memory against its source.
 
+**Recall.** Recall is exact-key lookup first, then a fuzzy string-similarity fallback over the stored claims. There are no embeddings and no model inside the store, deliberately: every match is string matching a person can audit, not a vector score nobody can inspect.
+
 **Confidence decay.** Effective confidence decays exponentially with age since last verification:
 
 ```
@@ -111,7 +113,9 @@ effective = confidence * 0.5 ** (age_days / half_life_days)
 
 The default half-life is 30 days and is configurable per store. If an active memory's effective confidence drops below 0.5, `verify()` marks it `stale`. Decay never deletes a memory and never changes its stored confidence. Re-verifying resets the clock.
 
-**Contradictions.** `contradict()` stores the new claim, links the two memories in both directions, and flags the old one as `contradicted`. Both claims and both sources stay in the store. Verifying either memory surfaces the other, with receipts.
+Confidence itself is the writer's judgment, stamped at write time next to its source. It is not treated as ground truth. The corrective is `verify()` and `mark_verified`: re-check the memory against its source and reset the clock. Effective confidence is computed on read from the stored value, and the stored value is never mutated.
+
+**Contradictions.** Sage Witness does not detect contradictions by itself. The calling agent flags a conflict by calling `contradict()` (or `witness_contradict` over MCP). The store's guarantee is the bookkeeping: `contradict()` stores the new claim, links the two memories in both directions, and flags the old one as `contradicted`. Both claims and both sources stay in the store. Verifying either memory surfaces the other, with receipts.
 
 ## Local-first
 
