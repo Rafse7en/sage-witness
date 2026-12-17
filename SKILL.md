@@ -33,6 +33,11 @@ is a local SQLite file. Nothing leaves the machine.
 - `witness_contradict(new_claim, source, contradicts_id, confidence)`
   records a conflicting claim. It flags the old memory as contradicted
   and links the two. It never silently overwrites.
+- `witness_mark_verified(memory_id)` re-checks a memory against its
+  source. It resets the decay clock and restores a stale memory to
+  active.
+- `witness_forget(memory_id)` deletes a memory and its contradiction
+  links. It returns true if a memory was removed.
 
 ## Workflow
 
