@@ -1,3 +1,5 @@
+<img src="sage_witness_v2_cutout.png" alt="Sage Witness" width="480">
+
 # Sage Witness
 
 Memory for AI agents that carries its own doubt: every memory is stamped with its source, its confidence, and what contradicts it, so an agent can ask "is this still true?" and get an answer with receipts.
@@ -27,6 +29,8 @@ What it plays out:
 3. Session 2: a naive agent recalls the old fact and confidently deploys to a dead server. The same recall through Witness returns status CONTRADICTED, confidence decayed from 0.9 to 0.3182, the contradicting claim with its source, and the current fact.
 
 Payoff line from the demo: "Memory that carries its own doubt does not confidently lie to you."
+
+![Demo output](demo.png)
 
 ## Install
 
@@ -123,6 +127,8 @@ skill, and the demo run today, stdlib only.
 The Memory Model v1 protocol behind Sage Witness cleared every bar in its
 latest scored pass: retrieval 20/20, contradiction handling 10/10, and a
 verdict path at 158 tokens against a 284-token naive baseline.
+
+![Latest scored pass benchmarks](benchmarks.png)
 
 ## License
 
