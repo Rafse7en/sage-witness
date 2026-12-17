@@ -132,3 +132,35 @@ def test_mcp_tool_layer_delegates_to_core(witness):
     assert hits[0]["id"] == stored["id"]
     result = TOOLS["witness_verify"](witness, stored["id"])
     assert result["receipts"]["source"] == "infra doc"
+
+
+def test_mcp_mark_verified_resets_decay_and_clears_stale(witness):
+    stored = TOOLS["witness_remember"](witness, "The cache TTL is 60 seconds",
+                                       "config file", 0.9)
+    # Age the memory past the stale threshold using the core clock.
+    later = datetime.now(timezone.utc) + timedelta(days=60)
+    aged = witness.verify(stored["id"], now=later)
+    assert aged["status"] == "stale"
+    assert aged["is_still_true"] is False
+
+    updated = TOOLS["witness_mark_verified"](witness, stored["id"])
+    assert updated["status"] == "active"
+    assert updated["last_verified_at"] is not None
+
+    result = TOOLS["witness_verify"](witness, stored["id"])
+    assert result["status"] == "active"
+    assert result["is_still_true"] is True
+    assert result["effective_confidence"] > 0.85
+
+
+def test_mcp_forget_removes_memory_from_recall(witness):
+    stored = TOOLS["witness_remember"](witness, "Temporary note",
+                                       "scratchpad", 0.8)
+    assert any(h["id"] == stored["id"]
+               for h in TOOLS["witness_recall"](witness, "Temporary"))
+
+    assert TOOLS["witness_forget"](witness, stored["id"]) is True
+    assert witness.get(stored["id"]) is None
+    assert all(h["id"] != stored["id"]
+               for h in TOOLS["witness_recall"](witness, "Temporary"))
+    assert TOOLS["witness_forget"](witness, stored["id"]) is False

@@ -51,11 +51,21 @@ def witness_contradict(store: Witness, new_claim: str, source: str,
                             contradicts_id).to_dict()
 
 
+def witness_mark_verified(store: Witness, memory_id: str) -> dict:
+    return store.mark_verified(memory_id).to_dict()
+
+
+def witness_forget(store: Witness, memory_id: str) -> bool:
+    return store.forget(memory_id)
+
+
 TOOLS = {
     "witness_remember": witness_remember,
     "witness_recall": witness_recall,
     "witness_verify": witness_verify,
     "witness_contradict": witness_contradict,
+    "witness_mark_verified": witness_mark_verified,
+    "witness_forget": witness_forget,
 }
 
 
@@ -93,6 +103,18 @@ def build_server(store: Witness | None = None):
         the old memory instead of overwriting it."""
         return witness_contradict(store, new_claim, source,
                                   contradicts_id, confidence)
+
+    @server.tool(name="witness_mark_verified")
+    def _mark_verified(memory_id: str) -> dict:
+        """Re-verify a memory against its source: resets its decay
+        clock and restores a stale memory to active."""
+        return witness_mark_verified(store, memory_id)
+
+    @server.tool(name="witness_forget")
+    def _forget(memory_id: str) -> bool:
+        """Delete a memory and its contradiction links. Returns True
+        if a memory was removed."""
+        return witness_forget(store, memory_id)
 
     return server
 
