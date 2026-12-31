@@ -20,7 +20,7 @@ def _ensure_repo_layers_on_path() -> None:
     for parent in here.parents:
         if (parent / "core" / "verdict_store.py").exists():
             root_str = str(parent)
-                if root_str not in sys.path:
+            if root_str not in sys.path:
                 sys.path.insert(0, root_str)
             return
 
