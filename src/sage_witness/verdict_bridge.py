@@ -20,20 +20,14 @@ def _ensure_repo_layers_on_path() -> None:
     for parent in here.parents:
         if (parent / "core" / "verdict_store.py").exists():
             root_str = str(parent)
-            core_str = str(parent / "core")
-            if root_str not in sys.path:
+                if root_str not in sys.path:
                 sys.path.insert(0, root_str)
-            if core_str not in sys.path:
-                sys.path.insert(0, core_str)
             return
 
 
 _ensure_repo_layers_on_path()
 
-try:
-    from core.verdict_store import VerdictStore, store_lock  # noqa: E402
-except ImportError:
-    from verdict_store import VerdictStore, store_lock  # noqa: E402
+from core.verdict_store import VerdictStore, store_lock  # noqa: E402
 from v2.modes import V2VerdictStore  # noqa: E402
 
 
