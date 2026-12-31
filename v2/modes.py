@@ -16,13 +16,8 @@ import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
-_CORE_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"
-)
-if _CORE_DIR not in sys.path:
-    sys.path.insert(0, _CORE_DIR)
 
-from verdict_store import (  # noqa: E402
+from core.verdict_store import (  # noqa: E402
     ASSURED_STATES,
     SCOPES,
     VerdictStore,
