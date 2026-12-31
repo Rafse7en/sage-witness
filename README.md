@@ -8,7 +8,7 @@
 
 A CyberSage Technologies project.
 
-![Sage Witness vs Standard Agent Memory](demo_split.gif)
+![Sage Witness spotlight](sage-witness-spotlight.gif)
 
 ---
 
