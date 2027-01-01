@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sage-witness"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local-first agent memory that carries its own doubt: source receipts, decay, explicit contradictions, tiered bare verdicts, and zero embeddings."
 readme = "README.md"
 license = { text = "MIT" }
