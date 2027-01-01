@@ -3,7 +3,7 @@
 Spec v1.0, December 12, 2026.
 From Alex's idea in the design thread, December 10, 2026, 3:58 PM, and the design session that followed it the same afternoon. Advanced by Alex through v0.4 to v0.6 (December 12, 2026), reviewed the same day, measured against two blind live writers, and finalized as v1.0.
 
-Status: finalized. v1.0 supersedes v0.3. The design from v0.3 stands unchanged except for what Alex's v0.4 to v0.6 added (scope and scope_key, authority ranks, the resolution lifecycle, normalization; section 15) and what v1.0 adds (key canonicalization, section 16, and the decisions addendum, section 17). The core store implementation and test suites live in `core/` and `core/tests/`.
+Status: finalized. v1.0 supersedes v0.3. The design from v0.3 stands unchanged except for what Alex's v0.4 to v0.6 added (scope and scope_key, authority ranks, the resolution lifecycle, normalization; section 15) and what v1.0 adds (key canonicalization, section 16, and the decisions addendum, section 17). The core store implementation and test suites live in `src/sage_witness/core_layer/` and `src/sage_witness/core_layer/tests/`.
 
 ## What changed from v0.1, and whose change it was
 

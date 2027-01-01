@@ -20,10 +20,10 @@ Scope over-binding was a primary source of missed retrievals in live writer eval
 
 ## Programmatic Linting
 
-`v2/scope_binding.py` implements `clean_scope_key()` and `lint_scope_binding()` and can be run via CLI:
+`src/sage_witness/v2_layer/scope_binding.py` implements `clean_scope_key()` and `lint_scope_binding()` and can be run via CLI (with the package installed, or `src/` on `PYTHONPATH`):
 
 ```bash
-python v2/cli.py lint-scope "At the downtown studio, keep monitor volume low." \
+python -m sage_witness.v2_layer.cli lint-scope "At the downtown studio, keep monitor volume low." \
     --scope conditional --scope-key "at the downtown studio" \
     --object "low monitor volume"
 ```

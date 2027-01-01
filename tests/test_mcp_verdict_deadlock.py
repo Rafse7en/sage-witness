@@ -19,7 +19,6 @@ def test_mcp_verdict_nested_lock_does_not_deadlock(tmp_path):
     script = (
         "import sys\n"
         "sys.path.insert(0, {src!r})\n"
-        "sys.path.insert(0, {root!r})\n"
         "from sage_witness.verdict_bridge import (\n"
         "    log_verdict, open_verdict_store, store_lock)\n"
         "vdir = {vdir!r}\n"
@@ -31,7 +30,7 @@ def test_mcp_verdict_nested_lock_does_not_deadlock(tmp_path):
         "    vs.save(vdir)\n"
         "    assert r['outcome'] == 'written', r\n"
         "print('RETURNED')\n"
-    ).format(src=str(ROOT / "src"), root=str(ROOT),
+    ).format(src=str(ROOT / "src"),
              vdir=str(tmp_path / "verdicts"))
     proc = subprocess.run(
         [sys.executable, "-c", script],

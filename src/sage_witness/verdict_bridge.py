@@ -10,25 +10,10 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import sys
 from typing import Any, Dict, Optional
 
-
-def _ensure_repo_layers_on_path() -> None:
-    """Locate repo root containing core/ and v2/ when running from source."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "core" / "verdict_store.py").exists():
-            root_str = str(parent)
-            if root_str not in sys.path:
-                sys.path.insert(0, root_str)
-            return
-
-
-_ensure_repo_layers_on_path()
-
-from core.verdict_store import VerdictStore, store_lock  # noqa: E402
-from v2.modes import V2VerdictStore  # noqa: E402
+from .core_layer.verdict_store import VerdictStore, store_lock
+from .v2_layer.modes import V2VerdictStore
 
 
 def open_verdict_store(directory: str | Path) -> V2VerdictStore:
