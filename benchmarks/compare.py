@@ -25,12 +25,12 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-for p in (str(ROOT), str(ROOT / "src"), str(ROOT / "core"), str(HERE)):
+for p in (str(ROOT / "src"), str(HERE)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
 from sage_witness import Witness  # noqa: E402
-from v2.modes import V2VerdictStore, count_tokens  # noqa: E402
+from sage_witness.v2_layer.modes import V2VerdictStore, count_tokens  # noqa: E402
 import dataset  # noqa: E402
 
 LITERAL = {"consulted": False, "literal": True}

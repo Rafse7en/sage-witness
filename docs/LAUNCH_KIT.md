@@ -38,7 +38,7 @@ Ready-to-use copy and distribution checklist grounded strictly in the repo's ver
 > Sage Witness takes the opposite approach:
 > - **Zero embeddings, zero vector DBs, Python stdlib only** (POSIX + Windows).
 > - **Receipts & decay:** every memory carries its source, calibrated confidence, exponential half-life decay (configurable per tier/category), and explicit two-way contradiction links — old facts are flagged `CONTRADICTED`, never silently overwritten.
-> - **Tiered bare verdicts + assuredness gate (`core/` & `v2/`):** instead of injecting raw transcripts on every turn, verdicts live in 3 cost-of-error tiers behind an assuredness gate (the store stays closed when the model already knows), with deterministic key canonicalization + a calibrated token-set Jaccard fallback.
+> - **Tiered bare verdicts + assuredness gate (`src/sage_witness/core_layer/` & `src/sage_witness/v2_layer/`):** instead of injecting raw transcripts on every turn, verdicts live in 3 cost-of-error tiers behind an assuredness gate (the store stays closed when the model already knows), with deterministic key canonicalization + a calibrated token-set Jaccard fallback.
 > - **10 MCP tools in one server (`sage-witness-mcp`):** works with Claude Code, Cursor, Windsurf, or any MCP client, plus a stdlib local-GGUF pairing example (`examples/local-gguf/`).
 >
 > Everything is reproducible in one command with no API keys:
@@ -46,7 +46,7 @@ Ready-to-use copy and distribution checklist grounded strictly in the repo's ver
 >
 > On the bundled dataset (stale 45-day facts, 10 explicit reversals, 10 sarcasm traps, 10 anti-echo turns, 20 confident-state gate queries, 20 retrievals), it catches 10/10 stale facts, preserves 10/10 contradiction receipts, leaks 0/10 jokes above Tier 3, blocks 10/10 echo writes, makes 0/20 unnecessary consults, and uses 71.8% fewer injected tokens than naive top-k log RAG (121 vs 429 tokens).
 >
-> Repo includes the full spec (`SPEC.md`), writer protocol (`PROTOCOL.md`), and the v2 canonicalization/hybrid-capsule verification suite (`python v2/tests/run_v2_tests.py`). Happy to hear where this breaks down or where you'd push it next.
+> Repo includes the full spec (`SPEC.md`), writer protocol (`PROTOCOL.md`), and the v2 canonicalization/hybrid-capsule verification suite (`python src/sage_witness/v2_layer/tests/run_v2_tests.py`). Happy to hear where this breaks down or where you'd push it next.
 
 ---
 
@@ -104,7 +104,7 @@ Ready-to-use copy and distribution checklist grounded strictly in the repo's ver
 >
 > **Sage Witness** (MIT, Python stdlib only) takes a different route:
 > - **Auditable receipts + exponential decay** (`src/sage_witness/`): SQLite-backed claims with source stamping, per-tier/category half-lives, and explicit two-way contradiction links (old claims are flagged `CONTRADICTED`, never silently overwritten).
-> - **3-tier bare verdicts + assuredness gate** (`core/` + `v2/`): stores bare `(+/-)` verdicts sorted by cost of error behind an assuredness gate, with deterministic key canonicalization + token-set Jaccard fuzzy fallback and optional budget-capped hybrid capsules.
+> - **3-tier bare verdicts + assuredness gate** (`src/sage_witness/core_layer/` + `src/sage_witness/v2_layer/`): stores bare `(+/-)` verdicts sorted by cost of error behind an assuredness gate, with deterministic key canonicalization + token-set Jaccard fuzzy fallback and optional budget-capped hybrid capsules.
 > - **Local GGUF example included** (`examples/local-gguf/`): works directly with any OpenAI-compatible local endpoint (`llama.cpp` server or Ollama) over either the MCP tool layer or direct Python API, with a cold-start Session 2 scorecard.
 >
 > **Reproduce everything locally in 5 seconds (zero downloads, zero keys):**
